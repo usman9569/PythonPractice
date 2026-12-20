@@ -1,0 +1,111 @@
+
+import subprocess
+import os
+from datetime import datetime
+
+def run_command(command):
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True
+    )
+
+    if result.returncode != 0:
+        print("Error:", result.stderr)
+        return False
+
+    if result.stdout:
+        print(result.stdout)
+
+    return True
+
+
+def git_automation():
+
+    print("\n===== GIT AUTO PUSH AUTOMATION =====")
+
+    # Check Git installation
+    if not run_command(["git", "--version"]):
+        print("Please install Git first.")
+        return
+
+    # Initialize Git if needed
+    if not os.path.isdir(".git"):
+        print("\nInitializing Git repository...")
+        if not run_command(["git", "init"]):
+            return
+
+    # Check remote repository
+    result = subprocess.run(
+        ["git", "remote", "get-url", "origin"],
+        capture_output=True,
+        text=True
+    )
+
+    if result.returncode != 0:
+        print("\nGitHub repository URL not found.")
+        url = input("Enter GitHub repository URL: ")
+
+        if not run_command(["git", "remote", "add", "origin", url]):
+            return
+
+    # Get current branch
+    result = subprocess.run(
+        ["git", "branch", "--show-current"],
+        capture_output=True,
+        text=True
+    )
+
+    branch = result.stdout.strip()
+
+    if not branch:
+        branch = "main"
+        if not run_command(["git", "checkout", "-b", branch]):
+            return
+
+    # Add all project files
+    print("\nAdding project files...")
+    if not run_command(["git", "add", "."]):
+        return
+
+    # Check changes
+    result = subprocess.run(
+        ["git", "diff", "--cached", "--quiet"]
+    )
+
+    if result.returncode == 1:
+        message = input(
+            "\nEnter commit message (press Enter for automatic): "
+        )
+
+        if not message:
+            message = "Auto update " + datetime.now().strftime(
+                "%Y-%m-%d %H:%M:%S"
+            )
+
+        if not run_command(["git", "commit", "-m", message]):
+            return
+
+    else:
+        print("\nNo new changes to commit.")
+
+    # Push to GitHub
+    print("\nUploading project to GitHub...")
+
+    result = subprocess.run(
+        ["git", "push", "-u", "origin", branch],
+        capture_output=True,
+        text=True
+    )
+
+    if result.returncode == 0:
+        print(result.stdout)
+        print("\nSUCCESS! Project uploaded to GitHub.")
+
+    else:
+        print("\nPush failed:")
+        print(result.stderr)
+
+
+if __name__ == "__main__":
+    git_automation()
